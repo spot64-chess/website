@@ -1,0 +1,109 @@
+@font-face{font-family:'Host Grotesk';src:url('fonts/host-grotesk-latin.woff2') format('woff2');font-weight:300 800;font-display:swap}@font-face{font-family:'JetBrains Mono';src:url('fonts/jetbrains-mono.woff2') format('woff2');font-weight:100 800;font-display:swap}
+:root{--p-bg:#ffffff;--p-surface:#f3f3f3;--p-ink:#232323;--p-muted:#686868;--p-accent:#a1ffcb;--p-accent-ink:#111111;--p-action:#232323;--p-action-ink:#ffffff;--p-inv-bg:#232323;--p-inv-surface:#303030;--p-inv-ink:#ffffff;--p-inv-muted:#a4a4a4;--p-inv-accent:#a1ffcb;--p-inv-accent-ink:#111111;--p-inv-action:#a1ffcb;--p-inv-action-ink:#111111;--font-display:'Host Grotesk',system-ui,sans-serif;--font-text:'Host Grotesk',system-ui,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace;--display-weight:500;--display-tracking:-.035em;--display-tracking-xl:-.04em}
+/* Navigation shares the same wrap edges as every section. */
+.nav__logo{display:flex;align-items:center;gap:12px}
+.nav__inner{display:flex;align-items:center;justify-content:space-between;min-height:var(--nav)}
+.nav__inner .nav__links{display:flex;flex:none;gap:8px}
+.nav__links a,.footer-links a,.other-platforms a{display:inline-flex;align-items:center;min-height:44px}
+.nav__inner .nav__links a{padding-inline:12px}
+.nav .nav__actions{display:flex;align-items:center}
+.nav:not(.is-open) .nav__actions>.github-link{display:inline-flex;justify-content:center;width:44px;height:44px;padding:0}
+.github-link:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:8px}
+.nav__links a:hover,.footer-links a:hover,.other-platforms a:hover{text-decoration:underline;text-underline-offset:5px}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* The dealt triptych aligns content tops; artwork dimensions follow width only. */
+.hero--triptych .hero__grid{align-items:start;align-content:start}
+.hero--triptych .hero__grid>.ly-triptych__copy{align-self:start}
+.hero--triptych .ly-collage{width:100%;height:auto;min-height:0;container-type:inline-size;align-self:start}
+.ly-collage .ly-collage__set{position:relative}
+.ly-collage .ly-piece{position:relative;border:1px solid #d3d3d3;border-radius:12px;overflow:hidden}
+.ly-collage .preview-board{width:100%}
+.product-bar{display:flex;align-items:center;justify-content:space-between;height:44px;min-height:44px;padding:12px 16px;background:#f3f3f3;font-size:14px;font-weight:500;line-height:20px}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;height:auto;aspect-ratio:1;background:#f0d9b5}
+.square{min-width:0;min-height:0;background-size:100% 100%;background-repeat:no-repeat}
+.square.dark{background-color:#9e7150}
+.hero__cta>div{display:grid;gap:4px;width:100%}
+.hero--triptych .hero__cta .btn{width:100%}
+.download-platform,.small{font-size:14px;line-height:1.6}
+.download-platform{display:flex;align-items:center;min-height:44px;margin:0;color:var(--p-ink)}
+.other-platforms{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.6}
+.small{margin:12px 0 0;color:var(--p-muted)}
+
+/* Review boards shrink with the app column; no independent height can distort them. */
+.app-frame{display:flex;overflow:hidden;border:1px solid #d3d3d3;border-radius:12px;background:#fff;color:#232323;margin-top:40px}
+.app-sidebar{width:160px;flex:none;display:flex;flex-direction:column;gap:12px;padding:24px;background:#f3f3f3}
+.app-sidebar span{padding:4px 12px;line-height:22px}
+.selected{background:#a1ffcb;border-radius:8px}
+.app-main{flex:1;min-width:0;padding:16px}
+.review-layout{display:grid;grid-template-columns:minmax(0,430px) minmax(180px,1fr);align-items:start;gap:24px;padding-top:16px}
+.review-panel{padding:16px}
+.review-panel h3{font-size:22px;margin-bottom:20px}
+.move-row{display:grid;grid-template-columns:30px 1fr 1fr;padding:12px 0;border-bottom:1px solid #ddd}
+.review-panel p{font-size:16px}
+.review-note{background:#f3f3f3;padding:20px;border-radius:8px;font-size:16px}
+.practice-grid{margin:48px 0}
+.practice-grid h3{font-size:28px;margin-bottom:16px}
+.practice-grid p{font-size:18px;max-width:48ch}
+details{border-bottom:1px solid #686868;padding:12px 0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:18px}
+details p{font-size:16px;max-width:80ch}
+#practice .mo-la__type{font-size:clamp(40px,6vw,86px)}
+#practice .mo-la__sub{color:var(--ink);max-width:64ch;margin-top:32px}
+.footer-links{display:flex;flex-direction:column;align-items:flex-start}
+.footer__legal{gap:24px;flex-wrap:wrap}
+
+@media(min-width:1024px) and (max-width:1279px){
+  .hero--triptych .hero__grid{grid-template-rows:auto 1fr;row-gap:24px}
+  .hero--triptych .hero__grid>.ly-triptych__copy{grid-row:1;align-self:start}
+  .hero--triptych .ly-collage{grid-row:1/3}
+  .hero--triptych .hero__cta{grid-row:2;margin-top:0}
+}
+@media(min-width:1024px) and (min-height:1100px){
+  .hero--triptych>.wrap{justify-content:center}
+  .hero--triptych>.wrap>.hero-text{height:auto;grid-template-rows:auto}
+}
+/* Short landscape screens scroll the complete UI rather than overlap the next section. */
+@media(max-height:760px){
+  main>.hero.hero--triptych,#review{height:auto;min-height:100svh}
+  .hero--triptych>.wrap,.hero--triptych>.wrap>.hero-text,#review>.wrap{height:auto}
+}
+@media(min-width:640px) and (max-width:1200px){
+  .app-sidebar{width:110px;padding:16px;gap:6px}
+  .app-sidebar span{padding:4px 8px}
+  .review-panel h3{font-size:20px;margin-bottom:12px}
+  .move-row{padding:8px 0}
+  .review-note{padding:12px}
+}
+@media(max-width:1023px){
+  .hero--triptych .ly-collage{flex:none;width:100%;max-width:430px;align-self:center;margin-block:16px}
+  .hero__cta .other-platforms{flex-direction:row;flex-wrap:wrap;gap:0 16px}
+  .hero__cta .download-platform{margin:0}
+  .hero__cta .small{margin-top:8px}
+  .review-layout{gap:12px}
+  .review-panel{padding:8px}
+  .app-main{padding:12px}
+}
+@media(max-width:639px){
+  .nav__inner .nav__links{display:none}
+  .hero--triptych .ly-triptych__copy h1{font-size:32px}
+  .hero--triptych .hero__lead{font-size:16px;margin-top:12px}
+  .hero--triptych .hero__grid{gap:0}
+  .hero--triptych .hero__cta{margin-top:0}
+  .hero--triptych .ly-collage{max-width:246px}
+  .hero__cta .small,.hero__cta .other-platforms{font-size:13px}
+  .preview-board .product-bar{padding:12px 8px}
+  .app-sidebar{display:none}
+  .review-layout{grid-template-columns:1fr}
+  .review-layout .board{width:100%}
+  .review-panel{display:none}
+  .practice-grid{margin:24px 0;gap:16px}
+  .practice-grid h3{font-size:22px;margin-bottom:8px}
+  .practice-grid p{font-size:16px}
+  details{padding:8px 0}
+  details p{font-size:15px;line-height:1.4}
+  #practice .mo-la__type{font-size:36px}
+  #practice .mo-la__sub{font-size:16px;margin-top:16px}
+  .footer__legal{font-size:13px}
+  .section-head{gap:24px}
+}
