@@ -1,0 +1,5 @@
+# A pull request that changes a path below needs an approval from a listed
+# owner other than its author (spot64-chess/spot64 CONTRIBUTING.md rule 7).
+
+# The rules: only the owner approves (CONTRIBUTING.md, "Changing the rules").
+/.github/                           @Mathews-Tom
