@@ -19,4 +19,6 @@ python3 scripts/validate.py
 
 Every local link must be relative, so the site works under any base path.
 
+`site/share.jpg` is the link preview. It is the product repository's `assets/social-preview.png`, which `scripts/build-brand-assets.py` renders from `assets/banner.svg`, saved as JPEG: `sips -s format jpeg -s formatOptions 88 product/assets/social-preview.png --out site/share.jpg`. Regenerate it whenever the banner changes. Its address in `site/index.html` is absolute on the Pages address until spot64.app is live.
+
 The site is licensed under the [GNU General Public License v3.0](LICENSE). The piece images in `site/pieces/` and the fonts in `site/fonts/` carry their own licences; see the notices next to them.
