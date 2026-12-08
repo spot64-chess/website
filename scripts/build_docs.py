@@ -21,6 +21,8 @@ from urllib.parse import urlsplit
 
 import markdown
 
+from deployment import revision, write_receipt
+
 WEBSITE = Path(__file__).resolve().parents[1]
 MANIFEST = WEBSITE / "scripts" / "docs.toml"
 STYLESHEET = WEBSITE / "scripts" / "docs.css"
@@ -182,6 +184,7 @@ def _document(manifest: Manifest, current: str, title: str, description: str, bo
 def build(out: Path, manifest: Manifest | None = None) -> list[Path]:
     """Write every page, the index, the stylesheet and used media into ``out``."""
     manifest = manifest or load_manifest()
+    website, product = revision(WEBSITE), revision(REPO)
     media: dict[PurePosixPath, str] = {}
     written: list[Path] = []
     out.mkdir(parents=True, exist_ok=True)
@@ -225,6 +228,7 @@ def build(out: Path, manifest: Manifest | None = None) -> list[Path]:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO / source, destination)
         written.append(destination)
+    written.append(write_receipt(out, website, product))
     return written
 
 
