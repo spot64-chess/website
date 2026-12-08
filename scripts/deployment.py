@@ -2,11 +2,13 @@
 
 import argparse
 from datetime import datetime, timedelta, timezone
+from hashlib import sha1
 from http.client import HTTPException
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import tomllib
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -14,12 +16,84 @@ ORG = "https://api.github.com/repos/spot64-chess"
 SITE = "https://spot64-chess.github.io/website/docs/deployment.json"
 WORKFLOW = f"{ORG}/website/actions/workflows/pages.yml/runs"
 EVENTS = ("schedule", "push", "workflow_dispatch")
-GRACE = timedelta(hours=1)
+DAY = timedelta(days=1)
 RECEIPT = "deployment.json"
 
 
 def is_commit(value):
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) is not None
+
+
+def blob_sha(raw):
+    """Git blob identity of the actual bytes consumed by the renderer."""
+    digest = sha1(f"blob {len(raw)}\0".encode())
+    digest.update(raw)
+    return digest.hexdigest()
+
+
+def source_path(path):
+    return (isinstance(path, str) and bool(path) and
+            not PurePosixPath(path).is_absolute() and ".." not in PurePosixPath(path).parts
+            and str(PurePosixPath(path)) == path)
+
+
+def product_inputs(lookup, website_sha, entry):
+    inputs = entry["inputs"]
+    if not isinstance(inputs, dict) or set(inputs) != {"pages", "media", "links"}:
+        raise ValueError("incomplete input inventory")
+    pages, media, links = (inputs[key] for key in ("pages", "media", "links"))
+    for inventory in (pages, media, links):
+        if not isinstance(inventory, dict) or not all(source_path(path) for path in inventory):
+            raise ValueError("invalid input paths")
+    if not pages or not all(is_commit(digest) for digest in (*pages.values(), *media.values())):
+        raise ValueError("invalid file identities")
+    if not all(kind in ("exists", "directory") for kind in links.values()):
+        raise ValueError("invalid link dependency")
+    manifest = tomllib.loads(lookup(
+        f"https://raw.githubusercontent.com/spot64-chess/website/{website_sha}/scripts/docs.toml",
+        as_json=False))
+    if set(pages) != {page["source"] for section in manifest["section"] for page in section["pages"]}:
+        raise ValueError("receipt does not cover the deployed manifest")
+    return inputs
+
+
+def product_tree(lookup, commit):
+    data = lookup(f"{ORG}/spot64/git/trees/{commit}?recursive=1")
+    if data["truncated"] is not False or not isinstance(data["tree"], list):
+        raise ValueError("incomplete Git tree")
+    entries = {}
+    for item in data["tree"]:
+        if (item["type"], item["mode"]) not in {
+            ("blob", "100644"), ("blob", "100755"), ("blob", "120000"),
+            ("tree", "040000"), ("commit", "160000"),
+        }:
+            raise ValueError("invalid Git tree entry")
+        path = item["path"]
+        if not source_path(path) or path in entries or not is_commit(item["sha"]):
+            raise ValueError("invalid Git tree")
+        entries[path] = item
+    return entries
+
+
+def changed_inputs(inputs, tree):
+    changed = []
+    for group in ("pages", "media"):
+        for path, digest in inputs[group].items():
+            item = tree.get(path, {})
+            if (item.get("type") != "blob" or item.get("mode") not in ("100644", "100755")
+                    or item.get("sha") != digest):
+                changed.append(path)
+    for path, kind in inputs["links"].items():
+        if path == ".":
+            continue
+        item = tree.get(path, {})
+        if kind == "directory":
+            matches = item.get("type") == "tree"
+        else:
+            matches = item.get("type") == "tree" or item.get("mode") in ("100644", "100755")
+        if not matches:
+            changed.append(path)
+    return sorted(set(changed))
 
 
 def revision(root):
@@ -61,7 +135,7 @@ def due_schedule(workflow, now):
         raise ValueError("unsupported Pages schedule")
     minute, hour = map(int, match.groups())
     due = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    return due if now >= due + GRACE else due - timedelta(days=1)
+    return due if now >= due else due - DAY
 
 
 def parse_run(data, event):
@@ -125,8 +199,29 @@ def check(lookup=fetch, now=None):
                 report("EXPECTED", f"{source} main: {expected[source]}")
         elif expected[source] is not None:
             sha = entry["commit"]
-            state = "MATCH" if sha == expected[source] else "STALE"
-            report(state, f"{source}: deployed {sha}; expected {expected[source]}")
+            if source == "website":
+                state = "MATCH" if sha == expected[source] else "STALE"
+                report(state, f"{source}: deployed {sha}; expected {expected[source]}")
+            else:
+                website = deployed.get("website")
+                if (not isinstance(website, dict) or not is_commit(website.get("commit"))
+                        or website.get("clean") is not True):
+                    report("UNAVAILABLE", "product: cannot identify the deployed documentation manifest")
+                    continue
+                def compare_product():
+                    inputs = product_inputs(lookup, website["commit"], entry)
+                    original = product_tree(lookup, sha)
+                    if changed_inputs(inputs, original):
+                        raise ValueError("receipt inputs do not match the deployed commit")
+                    if sha == expected[source]:
+                        return []
+                    return changed_inputs(inputs, product_tree(lookup, expected[source]))
+
+                changed = read("product documentation inputs", compare_product)
+                if changed is not None:
+                    state = "STALE" if changed else "MATCH"
+                    detail = f"; changed inputs: {', '.join(changed)}" if changed else "; documentation inputs unchanged"
+                    report(state, f"product: deployed {sha}; expected {expected[source]}{detail}")
         else:
             report("DEPLOYED", f"{source}: {entry['commit']}")
 
@@ -146,8 +241,10 @@ def check(lookup=fetch, now=None):
 
     if due is not None and "schedule" in runs:
         scheduled = runs["schedule"]
-        if scheduled is None or scheduled[0] < due:
-            report("MISSED", f"no scheduled Pages run recorded since {due.isoformat()} (one-hour grace)")
+        if scheduled is None or scheduled[0] < due - DAY:
+            report("MISSED", f"no scheduled Pages run recorded since {(due - DAY).isoformat()} (full daily period)")
+        elif scheduled[0] < due:
+            report("PENDING", f"no scheduled Pages run for {due.isoformat()} yet; waiting until {(due + DAY).isoformat()}")
         else:
             report("MATCH", f"scheduled Pages run recorded at {scheduled[0].isoformat()}")
 

@@ -22,9 +22,10 @@ Every local link must be relative, so the site works under any base path.
 ### Deployment freshness
 
 Every documentation build generates `site/docs/deployment.json` alongside the pages.
-It records the exact website and product checkout commits and whether each checkout
-was clean at build time. It contains no environment or machine information and is
-never committed.
+It records the exact website and product checkout commits, whether each checkout
+was clean at build time, and the Git blob identities of the product Markdown and
+media actually consumed, plus the existence checks for other local links. It
+contains no environment or machine information and is never committed.
 
 Check what is actually published, without triggering a deployment:
 
@@ -33,15 +34,24 @@ python3 scripts/deployment.py
 python3 -m unittest discover -s scripts -p 'test_deployment.py'
 ```
 
-The check reads the public Pages receipt, compares both commits with their current
-`main` heads and checks public Pages workflow history (scheduled, push and manual
-runs on `main`, not PRs). It reads the daily UTC schedule from the current website
-workflow, allowing one hour for GitHub to create the scheduled run. A later manual
-run does not hide a missed or failed scheduled run. GitHub reports run creation
-times, not the intended cron slot; an unusually delayed run can be ambiguous.
-The one-hour allowance is a reporting threshold, not a change to the Pages policy.
+The check compares the website commit with its current `main` head. For the
+product, it verifies the receipt against the deployed documentation manifest and
+product Git tree, then compares only the recorded inputs against the current
+product `main` Git tree. A change to a published Markdown file, copied media or
+required local link target matters; unrelated commits (including unpublished
+documents) do not. Missing or truncated metadata cannot establish freshness.
+The Pages CDN may serve the preceding receipt for up to ten minutes after a deploy.
 
-Exit 0 means both sources match and the workflow checks passed; exit 1 means
+The check also reads public Pages workflow history (scheduled, push and manual
+runs on `main`, not PRs) and obtains the daily UTC schedule from the current
+website workflow. GitHub has created scheduled runs 8–11 hours late. A run not
+yet created is pending until the next daily slot; only after a full daily period
+with no recorded run is the schedule considered missed. A later manual run does
+not hide a missed or failed scheduled run. GitHub reports creation times, not
+the intended cron slot, so a run delayed across slots is ambiguous. This is a
+reporting threshold, not a change to the Pages policy.
+
+Exit 0 means the website and documentation inputs match and the workflow checks passed; exit 1 means
 confirmed drift, missed schedule or failed run; exit 2 means the result could not
 be verified (including a pending run). A missing receipt on a deployment from
 before this feature is unavailable evidence, not proof of freshness or staleness.
