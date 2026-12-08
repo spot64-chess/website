@@ -21,6 +21,8 @@ from urllib.parse import urlsplit
 
 import markdown
 
+from deployment import blob_sha, revision, write_receipt
+
 WEBSITE = Path(__file__).resolve().parents[1]
 MANIFEST = WEBSITE / "scripts" / "docs.toml"
 STYLESHEET = WEBSITE / "scripts" / "docs.css"
@@ -94,10 +96,12 @@ def _normalise(path: PurePosixPath) -> PurePosixPath:
 class Linker:
     """Rewrites one page's links for the site and collects the media it uses."""
 
-    def __init__(self, manifest: Manifest, page: Page, media: dict[PurePosixPath, str]):
+    def __init__(self, manifest: Manifest, page: Page, media: dict[PurePosixPath, str],
+                 links: dict[str, str]):
         self.manifest = manifest
         self.page = page
         self.media = media
+        self.links = links
         self.by_source = {p.source: p for p in manifest.pages}
 
     def target(self, link: str) -> str:
@@ -116,6 +120,9 @@ class Linker:
             return name
         if not (REPO / path).exists():
             raise FileNotFoundError(f"{self.page.source} links to missing {path}")
+        # Outside the published pages, only link existence affects the build.
+        # For a media-suffixed directory, a future file would instead be copied.
+        self.links[str(path)] = "directory" if path.suffix.lower() in MEDIA_SUFFIXES else "exists"
         return f"{self.manifest.repository}{path}{fragment}"
 
     def rewrite(self, body: str) -> str:
@@ -182,12 +189,18 @@ def _document(manifest: Manifest, current: str, title: str, description: str, bo
 def build(out: Path, manifest: Manifest | None = None) -> list[Path]:
     """Write every page, the index, the stylesheet and used media into ``out``."""
     manifest = manifest or load_manifest()
+    website, product = revision(WEBSITE), revision(REPO)
     media: dict[PurePosixPath, str] = {}
+    pages: dict[str, str] = {}
+    copied: dict[str, str] = {}
+    links: dict[str, str] = {}
     written: list[Path] = []
     out.mkdir(parents=True, exist_ok=True)
     for page in manifest.pages:
-        text = (REPO / page.source).read_text(encoding="utf-8")
-        body = Linker(manifest, page, media).rewrite(render_markdown(text))
+        raw = (REPO / page.source).read_bytes()
+        pages[str(page.source)] = blob_sha(raw)
+        text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        body = Linker(manifest, page, media, links).rewrite(render_markdown(text))
         target = out / f"{page.slug}.html"
         target.write_text(
             _document(manifest, page.slug, page.title, page.summary, body),
@@ -223,8 +236,12 @@ def build(out: Path, manifest: Manifest | None = None) -> list[Path]:
     for source, name in sorted(media.items()):
         destination = out / name
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(REPO / source, destination)
+        raw = (REPO / source).read_bytes()
+        copied[str(source)] = blob_sha(raw)
+        destination.write_bytes(raw)
         written.append(destination)
+    product["inputs"] = {"pages": pages, "media": copied, "links": links}
+    written.append(write_receipt(out, website, product))
     return written
 
 
