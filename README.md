@@ -25,9 +25,9 @@ The public site directs downloads to **Stable**, not Preview or unpromoted relea
 
 - The hero and footer download buttons (including the no-JavaScript/unsupported-device fallback) and the release notes use GitHub's `/releases/latest` page. The generated documentation's latest-release links have the same meaning.
 - The landing page declares four Stable installer links: Apple silicon `.dmg`, Windows x64 `-setup.exe`, Linux x64 `.AppImage` and Linux x64 `.deb`. JavaScript selects the matching installer for the main buttons without constructing another URL.
-- The documentation's general `/releases` link is the release catalog, which includes both Stable and Preview. A numeric version alone does not identify Stable: GitHub must mark the release as published and not a pre-release.
+- The documentation's general `/releases` link is the release catalog, which includes both Stable and Preview. The rolling `/releases/tag/preview` release is Preview, not a Stable download. A numeric version alone does not identify Stable: GitHub must mark the release as published and not a pre-release.
 
-`python3 scripts/validate.py` checks these links against `scripts/fixtures/releases.json` without network access, including in PR validation. The fixture records the public release metadata needed by the site; the current snapshot is from the promoted `v0.3.0` release and a legacy Preview. On a new promoted Stable release, update the four HTML installer URLs and the fixture together using the new published metadata (never the candidate metadata).
+`python3 scripts/validate.py` checks these links against `scripts/fixtures/releases.json` without network access, including in PR validation. The fixture records the public release metadata needed by the site; the current snapshot includes promoted `v0.3.0`, a legacy Preview and the rolling Preview tag. On a new promoted Stable release, update the four HTML installer URLs and the fixture together using the new published metadata (never the candidate metadata).
 
 Separately, check current public metadata and run the focused regression tests:
 
@@ -36,7 +36,7 @@ python3 scripts/validate.py --live-releases
 python3 -m unittest discover -s scripts -p 'test_release_links.py'
 ```
 
-The live check makes anonymous, read-only GitHub API metadata requests (at most four, with an eight-second network timeout and no retries). It does not request installer bytes, sign, publish or promote anything. Exit 1 means a link or published-release requirement failed; exit 2 means metadata was unavailable and no definite defect was established. An unavailable result is not proof that an asset is missing. Run it after a release promotion or when updating the website's release links; it is not a network-dependent PR gate.
+The intended separate freshness check is a **manual run after each Stable promotion** and whenever the website's release links change. It makes anonymous, read-only GitHub API metadata requests (at most four, with an eight-second network timeout and no retries). It does not request installer bytes, sign, publish or promote anything. Exit 1 means a link or published-release requirement failed; exit 2 means metadata was unavailable and no definite defect was established. An unavailable result is not proof that an asset is missing. The daily Pages and PR release checks use only the offline fixture.
 
 ### Branding
 
