@@ -48,7 +48,11 @@ def parse(path: Path) -> Page:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live-releases", action="store_true", help="Use public GitHub release metadata instead of the offline fixture.")
+    parser.add_argument(
+        "--live-releases",
+        action="store_true",
+        help="Use public GitHub release metadata instead of the offline fixture.",
+    )
     args = parser.parse_args()
     # Published pages: the landing page and the documentation site.
     sources = [ROOT / "index.html", *sorted((ROOT / "docs").rglob("*.html"))]
@@ -75,7 +79,11 @@ def main() -> int:
                 assert linked is not None, f"{name}: anchor on a non-page: {link}"
                 assert url.fragment in linked.ids, f"{name}: missing anchor: {link}"
     print(f"PASS: {count} links in {len(pages)} pages; every local link is relative.")
-    print("Release metadata: live GitHub API." if args.live_releases else "Release metadata: offline fixture.")
+    print(
+        "Release metadata: live GitHub API."
+        if args.live_releases
+        else "Release metadata: offline fixture."
+    )
     return releases.finish()
 
 

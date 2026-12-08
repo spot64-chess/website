@@ -25,6 +25,16 @@
         {"name": "Spot64_0.3.0-preview.20261208.1_x64-setup.exe", "browser_download_url": "https://github.com/spot64-chess/spot64/releases/download/v0.3.0-preview.20261208.1/Spot64_0.3.0-preview.20261208.1_x64-setup.exe", "state": "uploaded"},
         {"name": "Spot64_0.3.0-preview.20261208.1_amd64.AppImage", "browser_download_url": "https://github.com/spot64-chess/spot64/releases/download/v0.3.0-preview.20261208.1/Spot64_0.3.0-preview.20261208.1_amd64.AppImage", "state": "uploaded"}
       ]
+    },
+    {
+      "tag_name": "preview",
+      "html_url": "https://github.com/spot64-chess/spot64/releases/tag/preview",
+      "draft": false,
+      "prerelease": true,
+      "published_at": "2026-12-03T07:13:16Z",
+      "assets": [
+        {"name": "latest.json", "browser_download_url": "https://github.com/spot64-chess/spot64/releases/download/preview/latest.json", "state": "uploaded"}
+      ]
     }
   ]
 }

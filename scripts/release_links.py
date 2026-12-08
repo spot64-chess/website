@@ -53,9 +53,11 @@ def decode_release(data: object) -> Release:
         draft, prerelease = data["draft"], data["prerelease"]
         published_at, raw_assets = data["published_at"], data["assets"]
         if not (
-            isinstance(tag, str) and tag.startswith("v") and len(tag) > 1
+            isinstance(tag, str)
+            and bool(tag)
             and isinstance(url, str)
-            and isinstance(draft, bool) and isinstance(prerelease, bool)
+            and isinstance(draft, bool)
+            and isinstance(prerelease, bool)
             and (published_at is None or isinstance(published_at, str))
             and isinstance(raw_assets, list)
         ):
@@ -77,7 +79,9 @@ Lookup = Callable[[str | None], Release]
 def fixture_lookup(path: Path = FIXTURE) -> Lookup:
     """None selects the recorded latest Stable; a tag selects its release."""
     data = json.loads(path.read_text(encoding="utf-8"))
-    releases = {release.tag: release for release in map(decode_release, data["releases"])}
+    releases = {
+        release.tag: release for release in map(decode_release, data["releases"])
+    }
 
     def lookup(tag: str | None) -> Release:
         tag = data["latest"] if tag is None else tag
@@ -103,7 +107,9 @@ def live_lookup() -> Lookup:
             with urlopen(request, timeout=8) as response:
                 content = response.read(1_000_001)
             if len(content) > 1_000_000:
-                raise MetadataError("UNAVAILABLE", "release metadata exceeds size limit")
+                raise MetadataError(
+                    "UNAVAILABLE", "release metadata exceeds size limit"
+                )
             return decode_release(json.loads(content))
         except HTTPError as exc:
             if exc.code == 404:
@@ -151,12 +157,18 @@ class ReleaseCheck:
         except MetadataError as exc:
             self.report(exc.status, f"{label}: {exc}")
             return None
-        if (tag is not None and tag != release.tag) or release.url != f"{RELEASES}/tag/{release.tag}":
-            self.report("MISSING", f"{label}: metadata does not identify the requested release")
+        if (
+            tag is not None and tag != release.tag
+        ) or release.url != f"{RELEASES}/tag/{release.tag}":
+            self.report(
+                "MISSING", f"{label}: metadata does not identify the requested release"
+            )
         elif release.draft or not release.published_at:
             self.report("MISSING", f"{label}: {release.tag} is not published")
         elif release.prerelease:
-            self.report("WRONG_CHANNEL", f"{label}: {release.tag} is a pre-release, not Stable")
+            self.report(
+                "WRONG_CHANNEL", f"{label}: {release.tag} is a pre-release, not Stable"
+            )
         else:
             self.metadata[tag] = release
             if tag is None:
@@ -165,7 +177,10 @@ class ReleaseCheck:
         return None
 
     def check_asset(self, release: Release, name: str, url: str) -> None:
-        if not any(asset.name == name and asset.url == url and asset.state == "uploaded" for asset in release.assets):
+        if not any(
+            asset.name == name and asset.url == url and asset.state == "uploaded"
+            for asset in release.assets
+        ):
             self.report("MISSING", f"{release.tag}: no uploaded asset with URL {url}")
 
     def check_link(self, page: str, link: str) -> None:
@@ -179,7 +194,7 @@ class ReleaseCheck:
         if parsed.scheme != "https" or parsed.query:
             self.report("INVALID_LINK", f"{page}: unexpected release URL {link}")
             return
-        suffix = parsed.path[len(base.path):].strip("/").split("/")
+        suffix = parsed.path[len(base.path) :].strip("/").split("/")
         if suffix in ([""], ["latest"]):
             # The catalog includes all channels; /latest selects only Stable.
             self.stable()
@@ -192,9 +207,14 @@ class ReleaseCheck:
         else:
             self.report("INVALID_LINK", f"{page}: unsupported release URL {link}")
 
-    def check_landing(self, installers: list[tuple[str, str]], fallbacks: list[str], notes: list[str]) -> None:
+    def check_landing(
+        self, installers: list[tuple[str, str]], fallbacks: list[str], notes: list[str]
+    ) -> None:
         if len(fallbacks) != 2 or any(link != LATEST for link in fallbacks):
-            self.report("INVALID_LINK", "hero and footer downloads must fall back to latest Stable")
+            self.report(
+                "INVALID_LINK",
+                "hero and footer downloads must fall back to latest Stable",
+            )
         if notes != [LATEST]:
             self.report("INVALID_LINK", "release notes must link to latest Stable")
         release = self.stable()
@@ -205,14 +225,24 @@ class ReleaseCheck:
         for platform in INSTALLERS:
             urls = [url for key, url in installers if key == platform]
             if len(urls) != 1:
-                self.report("INVALID_LINK", f"expected one {platform} installer link; found {len(urls)}")
+                self.report(
+                    "INVALID_LINK",
+                    f"expected one {platform} installer link; found {len(urls)}",
+                )
                 continue
             link = urls[0]
             tag = link.removeprefix(RELEASES + "/download/").split("/", 1)[0]
-            if not tag.startswith("v") or len(tag) < 2 or link != installer_url(tag, platform):
+            if (
+                not tag.startswith("v")
+                or len(tag) < 2
+                or link != installer_url(tag, platform)
+            ):
                 self.report("INVALID_LINK", f"{platform}: invalid installer URL {link}")
             elif release is not None and tag != release.tag:
-                self.report("STALE", f"{platform}: expected {installer_url(release.tag, platform)}, got {link}")
+                self.report(
+                    "STALE",
+                    f"{platform}: expected {installer_url(release.tag, platform)}, got {link}",
+                )
         for key, _ in installers:
             if key not in INSTALLERS:
                 self.report("INVALID_LINK", f"unsupported platform {key}")
@@ -226,5 +256,7 @@ class ReleaseCheck:
             return 2
         release = self.metadata[None]
         assert release is not None
-        print(f"PASS: {self.link_count} release links; Stable {release.tag}, all {len(INSTALLERS)} platform installers uploaded.")
+        print(
+            f"PASS: {self.link_count} release links; Stable {release.tag}, all {len(INSTALLERS)} platform installers uploaded."
+        )
         return 0

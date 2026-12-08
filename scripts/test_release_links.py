@@ -3,12 +3,14 @@
 from contextlib import redirect_stdout
 from dataclasses import replace
 import io
+import json
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 from release_links import (
     API,
+    FIXTURE,
     LATEST,
     RELEASES,
     MetadataError,
@@ -51,10 +53,15 @@ class ReleaseLinksTest(unittest.TestCase):
         self.assertEqual(self.run_check(), (1, {"INVALID_LINK"}))
 
     def test_missing_and_not_uploaded_assets(self):
-        for assets in (self.stable.assets[:-1], (*self.stable.assets[:-1], replace(self.stable.assets[-1], state="new"))):
+        for assets in (
+            self.stable.assets[:-1],
+            (*self.stable.assets[:-1], replace(self.stable.assets[-1], state="new")),
+        ):
             with self.subTest(assets=assets):
                 release = replace(self.stable, assets=assets)
-                self.assertEqual(self.run_check(lookup=lambda tag: release), (1, {"MISSING"}))
+                self.assertEqual(
+                    self.run_check(lookup=lambda tag: release), (1, {"MISSING"})
+                )
 
     def test_asset_url_must_match_metadata(self):
         asset = replace(self.stable.assets[0], url=self.stable.assets[0].url + ".sig")
@@ -63,19 +70,45 @@ class ReleaseLinksTest(unittest.TestCase):
 
     def test_numeric_pre_release_is_never_stable(self):
         candidate_tag = "v999.999.999"
-        candidate = replace(self.stable, tag=candidate_tag, url=f"{RELEASES}/tag/{candidate_tag}", prerelease=True)
+        candidate = replace(
+            self.stable,
+            tag=candidate_tag,
+            url=f"{RELEASES}/tag/{candidate_tag}",
+            prerelease=True,
+        )
         self.page.links.append(candidate.url)
-        self.assertEqual(self.run_check(lookup=lambda tag: candidate if tag == candidate_tag else self.stable), (1, {"WRONG_CHANNEL"}))
-        self.assertEqual(self.run_check(lookup=lambda tag: candidate if tag is None or tag == candidate_tag else self.stable), (1, {"WRONG_CHANNEL"}))
+        self.assertEqual(
+            self.run_check(
+                lookup=lambda tag: candidate if tag == candidate_tag else self.stable
+            ),
+            (1, {"WRONG_CHANNEL"}),
+        )
+        self.assertEqual(
+            self.run_check(
+                lookup=lambda tag: candidate
+                if tag is None or tag == candidate_tag
+                else self.stable
+            ),
+            (1, {"WRONG_CHANNEL"}),
+        )
 
     def test_old_published_installer_becomes_stale_after_promotion(self):
         new_tag = "v999.0.0"
         assets = tuple(
-            replace(asset, name=asset.name.replace(self.stable.tag[1:], new_tag[1:]), url=asset.url.replace(self.stable.tag[1:], new_tag[1:]))
+            replace(
+                asset,
+                name=asset.name.replace(self.stable.tag[1:], new_tag[1:]),
+                url=asset.url.replace(self.stable.tag[1:], new_tag[1:]),
+            )
             for asset in self.stable.assets
         )
-        promoted = replace(self.stable, tag=new_tag, url=f"{RELEASES}/tag/{new_tag}", assets=assets)
-        self.assertEqual(self.run_check(lookup=lambda tag: promoted if tag is None else self.stable), (1, {"STALE"}))
+        promoted = replace(
+            self.stable, tag=new_tag, url=f"{RELEASES}/tag/{new_tag}", assets=assets
+        )
+        self.assertEqual(
+            self.run_check(lookup=lambda tag: promoted if tag is None else self.stable),
+            (1, {"STALE"}),
+        )
 
     def test_preview_asset_does_not_become_stable_download(self):
         preview = self.fixture("v0.3.0-preview.20261208.1")
@@ -83,8 +116,35 @@ class ReleaseLinksTest(unittest.TestCase):
         self.page.links.append(self.page.installers[0][1])
         self.assertEqual(self.run_check(), (1, {"STALE", "WRONG_CHANNEL"}))
 
+    def test_rolling_preview_is_wrong_channel_offline_and_live(self):
+        fixture_data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        releases = {record["tag_name"]: record for record in fixture_data["releases"]}
+
+        def response(request, timeout):
+            tag = request.full_url.rsplit("/", 1)[-1]
+            if tag == "latest":
+                tag = fixture_data["latest"]
+            return io.BytesIO(json.dumps(releases[tag]).encode("utf-8"))
+
+        for link in (
+            f"{RELEASES}/tag/preview",
+            f"{RELEASES}/download/preview/latest.json",
+        ):
+            with self.subTest(link=link):
+                page = parse(ROOT / "index.html")
+                page.links.append(link)
+                self.assertEqual(self.run_check(page=page), (1, {"WRONG_CHANNEL"}))
+                with patch("release_links.urlopen", side_effect=response):
+                    self.assertEqual(
+                        self.run_check(page=page, lookup=live_lookup()),
+                        (1, {"WRONG_CHANNEL"}),
+                    )
+
     def test_draft_and_unpublished_tag(self):
-        self.assertEqual(self.run_check(lookup=lambda tag: replace(self.stable, draft=True)), (1, {"MISSING"}))
+        self.assertEqual(
+            self.run_check(lookup=lambda tag: replace(self.stable, draft=True)),
+            (1, {"MISSING"}),
+        )
         self.page.links.append(f"{RELEASES}/tag/v999.999.998")
         self.assertEqual(self.run_check(), (1, {"MISSING"}))
 
@@ -102,14 +162,20 @@ class ReleaseLinksTest(unittest.TestCase):
             (HTTPError(API, 503, "Unavailable", {}, None), "UNAVAILABLE"),
             (URLError("timed out"), "UNAVAILABLE"),
         ):
-            with self.subTest(error=error), patch("release_links.urlopen", side_effect=error):
+            with (
+                self.subTest(error=error),
+                patch("release_links.urlopen", side_effect=error),
+            ):
                 with self.assertRaises(MetadataError) as raised:
                     live_lookup()(None)
                 self.assertEqual(raised.exception.status, expected)
 
     def test_malformed_metadata_is_unavailable(self):
         for raw in (b"not JSON", b'{"tag_name":"v0.3.0"}'):
-            with self.subTest(raw=raw), patch("release_links.urlopen", return_value=io.BytesIO(raw)):
+            with (
+                self.subTest(raw=raw),
+                patch("release_links.urlopen", return_value=io.BytesIO(raw)),
+            ):
                 with self.assertRaises(MetadataError) as raised:
                     live_lookup()(None)
                 self.assertEqual(raised.exception.status, "UNAVAILABLE")
