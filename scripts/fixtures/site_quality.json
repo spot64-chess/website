@@ -1,0 +1,6 @@
+{
+  "/": {"requests": 34, "content_bytes": 520000},
+  "/docs/": {"requests": 6, "content_bytes": 40000},
+  "/docs/configuration.html": {"requests": 7, "content_bytes": 200000},
+  "/docs/user-guide.html": {"requests": 10, "content_bytes": 1400000}
+}

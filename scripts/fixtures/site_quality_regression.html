@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site quality regression probes</title>
+<style>
+body { margin: 0; color: #222; background: #fff; }
+a:focus-visible { outline: 2px solid #222; }
+.bad-focus:focus-visible { outline: none; }
+.bad-text { color: #bbb; }
+.bad-width { width: 500px; }
+.bad-motion { transition: transform 1s; transform: translateX(8px); }
+</style>
+</head>
+<body>
+<main>
+<a href="#good">Good link</a>
+<a class="bad-focus" href="#bad">Bad focus</a>
+<button aria-label=""></button>
+<p id="good">Readable text</p>
+<p class="bad-text">Low contrast text</p>
+<div class="bad-width">Too wide</div>
+<div class="bad-motion">Reduced motion ignored</div>
+</main>
+</body>
+</html>
