@@ -19,6 +19,36 @@ python3 scripts/validate.py
 
 Every local link must be relative, so the site works under any base path.
 
+### Deployment freshness
+
+Every documentation build generates `site/docs/deployment.json` alongside the pages.
+It records the exact website and product checkout commits and whether each checkout
+was clean at build time. It contains no environment or machine information and is
+never committed.
+
+Check what is actually published, without triggering a deployment:
+
+```sh
+python3 scripts/deployment.py
+python3 -m unittest discover -s scripts -p 'test_deployment.py'
+```
+
+The check reads the public Pages receipt, compares both commits with their current
+`main` heads and checks public Pages workflow history (scheduled, push and manual
+runs on `main`, not PRs). It reads the daily UTC schedule from the current website
+workflow, allowing one hour for GitHub to create the scheduled run. A later manual
+run does not hide a missed or failed scheduled run. GitHub reports run creation
+times, not the intended cron slot; an unusually delayed run can be ambiguous.
+The one-hour allowance is a reporting threshold, not a change to the Pages policy.
+
+Exit 0 means both sources match and the workflow checks passed; exit 1 means
+confirmed drift, missed schedule or failed run; exit 2 means the result could not
+be verified (including a pending run). A missing receipt on a deployment from
+before this feature is unavailable evidence, not proof of freshness or staleness.
+If both a known failure and unavailable evidence exist, exit 1 takes precedence.
+The checker makes only anonymous, read-only requests with eight-second timeouts
+and does not dispatch, publish or change any workflow.
+
 ### Release links
 
 The public site directs downloads to **Stable**, not Preview or unpromoted release candidates:
