@@ -42,11 +42,11 @@ jobs:
       - name: Install pinned Chromium
         run: uv run --no-project --python 3.12 --with playwright==1.59.0 playwright install --with-deps chromium
       - name: Build base
-        if: always()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: uv run --no-project --python 3.12 --with markdown==3.11.3 python base/scripts/build_docs.py --source product
       - name: Build head
-        if: always()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: uv run --no-project --python 3.12 --with markdown==3.11.3 python head/scripts/build_docs.py --source product
       - name: Test visual report fixtures
@@ -56,8 +56,10 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        # The base's copy of the tool decides the verdict, so a PR cannot change
-        # how its own pages are judged.
+        # The base's copy of the tool decides the verdict, so an accidental
+        # change to the tool in a PR does not change how its pages are judged.
+        # This is not a security boundary: the PR's own workflow file and build
+        # step run in this workspace first. The result stays advisory.
         run: |
           uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 \
             python base/scripts/visual_report.py --base base/site --head head/site \

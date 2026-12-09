@@ -154,7 +154,7 @@ uv run --no-project --python 3.12 --with markdown==3.11.3 python base/scripts/bu
 uv run --no-project --python 3.12 --with markdown==3.11.3 python head/scripts/build_docs.py --source product
 uv run --no-project --python 3.12 --with playwright==1.59.0 playwright install chromium
 uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 \
-  python head/scripts/visual_report.py \
+  python base/scripts/visual_report.py \
   --base base/site --head head/site \
   --base-commit "$(git -C base rev-parse HEAD)" \
   --head-commit "$(git -C head rev-parse HEAD)" \
