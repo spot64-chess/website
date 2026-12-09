@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from http.client import HTTPException
 import json
+import os
 from pathlib import Path
 from typing import Callable
 from urllib.error import HTTPError, URLError
@@ -93,16 +94,30 @@ def fixture_lookup(path: Path = FIXTURE) -> Lookup:
 
 
 def live_lookup() -> Lookup:
-    """Anonymous metadata GETs only; no retries or asset requests."""
+    """Metadata GETs only; no retries or asset requests.
+
+    Anonymous by default. When GH_TOKEN or GITHUB_TOKEN is set (GH_TOKEN first,
+    as in the gh CLI), it authenticates the same read-only requests, because
+    hosted CI runners share the anonymous rate limit. Messages never include it.
+    """
     remaining = 4
+    headers = {"Accept": "application/vnd.github+json"}
+    token = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
+    malformed = bool(token) and not all("!" <= char <= "~" for char in token)
+    if token and not malformed:
+        headers["Authorization"] = f"Bearer {token}"
 
     def lookup(tag: str | None) -> Release:
         nonlocal remaining
+        if malformed:
+            raise MetadataError(
+                "UNAVAILABLE", "GitHub token contains invalid characters"
+            )
         if remaining == 0:
             raise MetadataError("UNAVAILABLE", "metadata request limit reached")
         remaining -= 1
         endpoint = API + ("/latest" if tag is None else "/tags/" + quote(tag, safe=""))
-        request = Request(endpoint, headers={"Accept": "application/vnd.github+json"})
+        request = Request(endpoint, headers=headers)
         try:
             with urlopen(request, timeout=8) as response:
                 content = response.read(1_000_001)
@@ -114,7 +129,10 @@ def live_lookup() -> Lookup:
         except HTTPError as exc:
             if exc.code == 404:
                 raise MetadataError("MISSING", f"{endpoint}: HTTP 404") from exc
-            raise MetadataError("UNAVAILABLE", f"{endpoint}: HTTP {exc.code}") from exc
+            rejected = " (token rejected)" if exc.code == 401 and token else ""
+            raise MetadataError(
+                "UNAVAILABLE", f"{endpoint}: HTTP {exc.code}{rejected}"
+            ) from exc
         except (URLError, OSError, ValueError, HTTPException) as exc:
             raise MetadataError("UNAVAILABLE", f"{endpoint}: {exc}") from exc
 

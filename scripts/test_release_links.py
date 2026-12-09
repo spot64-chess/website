@@ -85,9 +85,9 @@ class ReleaseLinksTest(unittest.TestCase):
         )
         self.assertEqual(
             self.run_check(
-                lookup=lambda tag: candidate
-                if tag is None or tag == candidate_tag
-                else self.stable
+                lookup=lambda tag: (
+                    candidate if tag is None or tag == candidate_tag else self.stable
+                )
             ),
             (1, {"WRONG_CHANNEL"}),
         )
@@ -179,6 +179,53 @@ class ReleaseLinksTest(unittest.TestCase):
                 with self.assertRaises(MetadataError) as raised:
                     live_lookup()(None)
                 self.assertEqual(raised.exception.status, "UNAVAILABLE")
+
+    def test_live_lookup_authenticates_only_with_a_token(self):
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        latest = next(r for r in data["releases"] if r["tag_name"] == data["latest"])
+        cases = (
+            ({}, None),
+            ({"GITHUB_TOKEN": "actions-value"}, "Bearer actions-value"),
+            ({"GH_TOKEN": "gh-value\r\n"}, "Bearer gh-value"),
+            (
+                {"GITHUB_TOKEN": "actions-value", "GH_TOKEN": "gh-value"},
+                "Bearer gh-value",
+            ),
+        )
+        for env, expected in cases:
+            with (
+                self.subTest(env=sorted(env)),
+                patch.dict("os.environ", env, clear=True),
+                patch(
+                    "release_links.urlopen",
+                    return_value=io.BytesIO(json.dumps(latest).encode()),
+                ) as opened,
+            ):
+                live_lookup()(None)
+                request = opened.call_args.args[0]
+                self.assertEqual(request.get_header("Authorization"), expected)
+
+    def test_token_never_appears_in_failures(self):
+        cases = (
+            ("bad value", None, "invalid characters"),
+            (
+                "secret-value",
+                HTTPError(API, 401, "Unauthorized", {}, None),
+                "token rejected",
+            ),
+        )
+        for token, error, expected in cases:
+            with (
+                self.subTest(expected=expected),
+                patch.dict("os.environ", {"GH_TOKEN": token}, clear=True),
+                patch("release_links.urlopen", side_effect=error) as opened,
+            ):
+                with self.assertRaises(MetadataError) as raised:
+                    live_lookup()(None)
+                self.assertIn(expected, str(raised.exception))
+                self.assertNotIn(token, str(raised.exception))
+                if error is None:
+                    opened.assert_not_called()
 
     def test_html_without_href_is_not_silently_ignored(self):
         page = Page()
