@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   visual-report:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.59 has no Chromium build for ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     continue-on-error: true
     steps:
@@ -36,13 +37,16 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
+          version: 0.13.13
           enable-cache: false
       - name: Install pinned Chromium
         run: uv run --no-project --python 3.12 --with playwright==1.59.0 playwright install --with-deps chromium
       - name: Build base
+        if: always()
         continue-on-error: true
         run: uv run --no-project --python 3.12 --with markdown==3.11.3 python base/scripts/build_docs.py --source product
       - name: Build head
+        if: always()
         continue-on-error: true
         run: uv run --no-project --python 3.12 --with markdown==3.11.3 python head/scripts/build_docs.py --source product
       - name: Test visual report fixtures
@@ -52,9 +56,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # The base's copy of the tool decides the verdict, so a PR cannot change
+        # how its own pages are judged.
         run: |
           uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 \
-            python head/scripts/visual_report.py --base base/site --head head/site \
+            python base/scripts/visual_report.py --base base/site --head head/site \
             --base-commit "$BASE_SHA" --head-commit "$HEAD_SHA" \
             --product-commit "$(git -C product rev-parse HEAD)" --out visual-report
       - name: Upload full-size screenshots and report
@@ -81,6 +87,9 @@ jobs:
               if [ -n "$ARTIFACT_URL" ]; then
                 printf '[Download partial artifacts](%s)\n' "$ARTIFACT_URL"
               fi
+            fi
+            if ! cmp -s base/scripts/visual_report.py head/scripts/visual_report.py; then
+              echo 'This PR changes scripts/visual_report.py; the comparison used the base version.'
             fi
             echo 'Pixels do not establish navigation correctness; existing site validation remains separate.'
           } >> "$GITHUB_STEP_SUMMARY"
