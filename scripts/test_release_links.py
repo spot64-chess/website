@@ -180,6 +180,27 @@ class ReleaseLinksTest(unittest.TestCase):
                     live_lookup()(None)
                 self.assertEqual(raised.exception.status, "UNAVAILABLE")
 
+    def test_live_lookup_authenticates_only_with_a_token(self):
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        latest = next(r for r in data["releases"] if r["tag_name"] == data["latest"])
+        cases = (
+            ({}, None),
+            ({"GH_TOKEN": "gh-value"}, "Bearer gh-value"),
+            ({"GITHUB_TOKEN": "actions-value", "GH_TOKEN": "gh-value"}, "Bearer actions-value"),
+        )
+        for env, expected in cases:
+            with (
+                self.subTest(env=sorted(env)),
+                patch.dict("os.environ", env, clear=True),
+                patch(
+                    "release_links.urlopen",
+                    return_value=io.BytesIO(json.dumps(latest).encode()),
+                ) as opened,
+            ):
+                live_lookup()(None)
+                request = opened.call_args.args[0]
+                self.assertEqual(request.get_header("Authorization"), expected)
+
     def test_html_without_href_is_not_silently_ignored(self):
         page = Page()
         page.feed('<a data-installer="mac">Missing href</a>')

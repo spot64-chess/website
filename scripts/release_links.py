@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from http.client import HTTPException
 import json
+import os
 from pathlib import Path
 from typing import Callable
 from urllib.error import HTTPError, URLError
@@ -93,8 +94,17 @@ def fixture_lookup(path: Path = FIXTURE) -> Lookup:
 
 
 def live_lookup() -> Lookup:
-    """Anonymous metadata GETs only; no retries or asset requests."""
+    """Metadata GETs only; no retries or asset requests.
+
+    Anonymous by default. When GITHUB_TOKEN or GH_TOKEN is set, as in CI, it
+    authenticates the same read-only requests, because hosted runners share the
+    anonymous rate limit.
+    """
     remaining = 4
+    headers = {"Accept": "application/vnd.github+json"}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
 
     def lookup(tag: str | None) -> Release:
         nonlocal remaining
@@ -102,7 +112,7 @@ def live_lookup() -> Lookup:
             raise MetadataError("UNAVAILABLE", "metadata request limit reached")
         remaining -= 1
         endpoint = API + ("/latest" if tag is None else "/tags/" + quote(tag, safe=""))
-        request = Request(endpoint, headers={"Accept": "application/vnd.github+json"})
+        request = Request(endpoint, headers=headers)
         try:
             with urlopen(request, timeout=8) as response:
                 content = response.read(1_000_001)
