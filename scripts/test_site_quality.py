@@ -22,9 +22,20 @@ class SiteQualityTests(unittest.TestCase):
                     checks.named(page, "link", "Good link")
                     checks.contrast(page, "#good")
                     checks.still(page, "#good")
+                    checks.table_words(page, ".good-table td")
                     page.keyboard.press("Tab")
                     checks.focus(page, 'a[href="#good"]')
                     self.assertEqual(checks.failures, [])
+
+                    table_checks = Checks()
+                    table_checks.table_words(page, ".bad-table td")
+                    self.assertEqual(len(table_checks.failures), 1)
+                    self.assertIn("mid-word", table_checks.failures[0])
+
+                    motion_checks = Checks()
+                    motion_checks.still(page, ".slow-transition")
+                    self.assertEqual(len(motion_checks.failures), 1)
+                    self.assertIn("1000", motion_checks.failures[0])
 
                     page.keyboard.press("Tab")
                     checks.focus(page, ".bad-focus")

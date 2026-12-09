@@ -176,6 +176,34 @@ class Checks:
                 f"{selector} ({name}): outside viewport ({left:.0f}–{right:.0f}px)",
             )
 
+    def table_words(self, page: Page, selector: str) -> None:
+        # Inspect rendered text ranges, not table width: tables may (and should)
+        # scroll locally rather than squeezing a column until prose fragments.
+        words = page.locator(selector).evaluate_all("""cells => {
+          const broken = [];
+          const range = document.createRange();
+          for (const cell of cells) {
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            for (let node; (node = walker.nextNode());) {
+              // Code, URLs and hyphenated identifiers have different wrap rules.
+              if (node.parentElement.closest('code, pre')) continue;
+              for (const match of node.data.matchAll(/\\S+/g)) {
+                if (!/^[("'“‘]*[A-Za-z]+[)"'”’.,;:!?]*$/.test(match[0])) continue;
+                range.setStart(node, match.index);
+                range.setEnd(node, match.index + match[0].length);
+                const lines = new Set(Array.from(range.getClientRects(),
+                  rect => rect.top));
+                if (lines.size > 1) broken.push(match[0]);
+              }
+            }
+          }
+          return broken;
+        }""")
+        self.require(
+            not words,
+            f"table cells break {len(words)} prose word(s) mid-word: {', '.join(words[:8])}",
+        )
+
     def still(self, page: Page, selector: str) -> None:
         motion = page.locator(selector).evaluate_all("""elements => elements.map(element => {
           const style = getComputedStyle(element);
@@ -298,6 +326,7 @@ def docs_checks(page: Page, checks: Checks, path: str, width: int) -> None:
         page,
         ".docs-home, .docs-nav h2, .docs-nav a, .docs-content h1, .docs-content a, .docs-footer p",
     )
+    checks.table_words(page, ".docs-content :is(td, th)")
     checks.layout(page, ".docs-home, .docs-content, .docs-content h1, .docs-nav")
     if path != "/docs/":
         checks.require(
@@ -437,8 +466,9 @@ def main() -> int:
     budget_bytes = BUDGETS.read_bytes()
     budgets = json.loads(budget_bytes)
     report = {
-        "website_commit": git("rev-parse", "HEAD"),
-        "website_dirty": bool(git("status", "--porcelain")),
+        "checker_commit": git("rev-parse", "HEAD"),
+        "checker_dirty": bool(git("status", "--porcelain")),
+        "site_path": str(site),
         "product_commit": args.product_commit,
         "site_sha256": tree_digest(site),
         "budget_sha256": hashlib.sha256(budget_bytes).hexdigest(),

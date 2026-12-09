@@ -87,7 +87,8 @@ server and launches its own headless Chromium. It checks:
   colours, including the docs navigation, links, dark footer and download
   buttons. This is not a pixel audit of arbitrary gradients, images or all states.
 - Horizontal page overflow and key content bounds at all three widths. The
-  configuration page exercises locally scrollable tables; the user guide covers
+  configuration page exercises locally scrollable tables and checks that
+  ordinary prose words stay intact in table cells; the user guide covers
   images and long links. With reduced motion enabled, the landing's entrance and
   practice heading are checked for visibility and absence of sustained motion.
 
@@ -105,14 +106,16 @@ reported, not a pass/fail threshold, because local machine load varies.
 Save reports separately for before/after comparisons. Use matching product and
 website inputs (apart from the change being measured), browser and host, and
 the same build/measurement commands. The report records the declared product
-commit, website commit and dirty flag, built-tree/checker/budget digests and
-tool versions. It gives local, uncompressed initial-load measurements, not
+commit, checker's website checkout commit and dirty flag, built-site path,
+built-tree/checker/budget digests and tool versions. The checker commit does
+not identify an external build passed via `--site`. The report gives local,
+uncompressed initial-load measurements, not
 production CDN performance, Core Web Vitals or user-experience percentiles.
 Browser caching, late/lazy loads, other browsers and real assistive technology
 are outside this focused regression check; it does not certify WCAG conformance.
 The negative browser fixture proves the checks catch a missing accessible
-name, invisible keyboard focus, low contrast, overflow, motion and exceeded
-byte/request budgets.
+name, invisible keyboard focus, low contrast, overflow, fragmented table
+words, excessive motion duration and exceeded byte/request budgets.
 
 ### Release links
 

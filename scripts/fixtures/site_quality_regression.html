@@ -11,6 +11,12 @@ a:focus-visible { outline: 2px solid #222; }
 .bad-text { color: #bbb; }
 .bad-width { width: 500px; }
 .bad-motion { transition: transform 1s; transform: translateX(8px); }
+.slow-transition { transition: opacity 1s; }
+.table-probe { width: 150px; overflow-x: auto; }
+.table-probe table { border-collapse: collapse; }
+.table-probe td { padding: 4px; }
+.good-table { overflow-wrap: break-word; }
+.bad-table { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -22,6 +28,13 @@ a:focus-visible { outline: 2px solid #222; }
 <p class="bad-text">Low contrast text</p>
 <div class="bad-width">Too wide</div>
 <div class="bad-motion">Reduced motion ignored</div>
+<div class="slow-transition">Motion duration ignored</div>
+<div class="table-probe good-table">
+<table><tr><td>Configuration</td><td>Documentation</td></tr></table>
+</div>
+<div class="table-probe bad-table">
+<table><tr><td>Configuration</td><td>Documentation</td></tr></table>
+</div>
 </main>
 </body>
 </html>
