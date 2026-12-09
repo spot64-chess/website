@@ -23,9 +23,10 @@ PROFILES = {
     "desktop": {"device": "Desktop Chrome", "width": 1440, "height": 900},
     "phone": {"device": "Pixel 7", "width": 390, "height": 844},
 }
-# Initial visual aid, not a calibrated noise detector: an identical-build
-# Chromium PNG pair on macOS showed channel deltas of at most seven.
-CHANNEL_TOLERANCE = 8
+# Initial visual aid, not a calibrated noise detector: 15 unchanged Chromium
+# captures (105 pairs per profile) on macOS peaked at a channel delta of 8 on
+# desktop and 2 on phone. Use twice the observed maximum; retain all raw deltas.
+CHANNEL_TOLERANCE = 16
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -154,11 +155,18 @@ def pixels(before, after, difference):
 
 def compare(base, head, output):
     rows = []
+    base_product, head_product = (side["provenance"]["product"] for side in (base, head))
+    different_products = (
+        base_product is not None and head_product is not None
+        and base_product["commit"] != head_product["commit"]
+    )
     for route in sorted(set(base["pages"]) | set(head["pages"])):
         for profile in PROFILES:
             sides = [side["records"].get((route, profile)) for side in (base, head)]
             row = {"page": route, "profile": profile, "before": None, "after": None,
                    "difference": None, "pixels": None, "issues": []}
+            if different_products:
+                row["issues"].append("Product documentation commits differ; rebuild both sites from the same product commit")
             for label, key, side, capture in zip(("Base", "Head"), ("before", "after"), (base, head), sides):
                 row["issues"].extend(f"{label}: {problem}" for problem in side["provenance"]["issues"])
                 if capture:

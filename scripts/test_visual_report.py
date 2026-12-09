@@ -7,7 +7,7 @@ import unittest
 
 from PIL import Image
 
-from visual_report import PROFILES, capture_side, compare, inventory, provenance, render_report
+from visual_report import PROFILES, capture_side, compare, inventory, pixels, provenance, render_report
 
 SHA = "a" * 40
 PRODUCT = "b" * 40
@@ -67,6 +67,37 @@ class VisualReportTests(unittest.TestCase):
         self.assertIn(f'href="{changed["difference"]}"', report)
         self.assertIn("advisory only", report)
         self.assertIn("HTTP 404", report)
+
+    def test_noise_margin_retains_raw_deltas_without_hiding_larger_changes(self):
+        before, after, difference = (self.root / name for name in ("before.png", "after.png", "delta.png"))
+        image = Image.new("RGB", (5, 1), "white")
+        image.save(before)
+        # Observed desktop peak (8), doubled margin (16), and just above it (17).
+        for x, red in enumerate((247, 239, 238)):
+            image.putpixel((x, 0), (red, 255, 255))
+        image.save(after)
+        self.assertEqual(pixels(before, after, difference), {
+            "changed_pixels": 1, "raw_changed_pixels": 3, "total_pixels": 5, "region": (2, 0, 3, 1),
+        })
+        with Image.open(difference) as overlay:
+            self.assertEqual(overlay.getpixel((0, 0)), (255, 180, 0))
+            self.assertEqual(overlay.getpixel((1, 0)), (255, 180, 0))
+            self.assertEqual(overlay.getpixel((2, 0)), (255, 0, 125))
+
+    def test_different_product_receipts_are_incomparable_without_expected_product(self):
+        base, head = self.side("base", {"page": "blank"}), self.side("head", {"page": "marked"})
+        receipt = self.root / "docs/deployment.json"
+        base["provenance"] = provenance(self.root, SHA, None, False)
+        data = json.loads(receipt.read_text())
+        data["product"]["commit"] = "c" * 40
+        receipt.write_text(json.dumps(data))
+        head["provenance"] = provenance(self.root, SHA, None, False)
+        self.assertFalse(base["provenance"]["issues"])
+        self.assertFalse(head["provenance"]["issues"])
+        rows = compare(base, head, self.root)
+        self.assertTrue(all(row["status"] == "incomparable" for row in rows))
+        self.assertTrue(all("Product documentation commits differ" in row["issues"][0] for row in rows))
+        self.assertTrue(all(row["before"] and row["after"] for row in rows))
 
     def test_incomplete_provenance_does_not_claim_page_added(self):
         base, head = self.side("base", {}), self.side("head", {"page": "blank"})

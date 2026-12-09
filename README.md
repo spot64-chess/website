@@ -160,7 +160,9 @@ Open `visual-report/index.html` or share the entire directory as an artifact,
 including `report.json` and all PNG files (click any thumbnail to open the
 full-size image). The report records the exact website and product commits
 from both builds' deployment receipts, including checkout cleanliness. By
-default, dirty, missing, or mismatched provenance is incomparable. For a
+default, dirty, missing, or mismatched provenance is incomparable. Both sites
+must consume the same product commit even without `--product-commit`, so a
+product-documentation change is not attributed to a website change. For a
 local experiment, `--allow-dirty` explicitly labels dirty snapshots rather
 than presenting them as evidence of the committed tree.
 
@@ -176,10 +178,12 @@ page present in only one successful build is classified as added or missing.
 Decoded PNG pixel differences are advisory. The report gives exact and
 above-tolerance pixel counts, the enclosing above-tolerance changed region,
 and an overlay (magenta above tolerance, amber for smaller deltas). The
-initial tolerance of eight RGB channel levels reflects low-amplitude
-differences (up to seven) observed between identical Chromium builds on
-macOS; it is not a calibrated noise detector. An unchanged result means
-no pixel exceeded that tolerance, not necessarily pixel identity. Neither
+tolerance of 16 RGB channel levels gives a twofold margin over the largest
+observed unchanged-render delta: 15 repeated captures of the landing page
+in Chromium 147.0.7727.15 on macOS (105 pairs per profile) peaked at eight
+levels on desktop and two on phone. It is not a calibrated noise detector.
+An unchanged result means no pixel exceeded that tolerance, not necessarily
+pixel identity. Neither
 changed nor unchanged pixels establish navigation correctness; continue to
 run `scripts/validate.py` independently. No screenshot comparison status
 fails the command; a tool execution failure is not an unchanged result.
