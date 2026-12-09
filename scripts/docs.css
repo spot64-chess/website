@@ -23,7 +23,7 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:
 .docs-nav a{display:block;padding:6px 10px;border-radius:8px;color:var(--ink);text-decoration:none}
 .docs-nav a:hover{background:var(--surface)}
 .docs-nav a[aria-current=page]{background:var(--accent);color:var(--accent-ink)}
-.docs-content{min-width:0;max-width:80ch}
+.docs-content{min-width:0;max-width:80ch;overflow-wrap:break-word}
 .docs-content h1{font-size:clamp(32px,5vw,44px);line-height:1.15;letter-spacing:-.03em;margin:0 0 24px}
 .docs-content h2{font-size:28px;line-height:1.25;margin:48px 0 16px;letter-spacing:-.02em}
 .docs-content h3{font-size:21px;margin:36px 0 12px}

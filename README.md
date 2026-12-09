@@ -59,6 +59,64 @@ If both a known failure and unavailable evidence exist, exit 1 takes precedence.
 The checker makes only anonymous, read-only requests with eight-second timeouts
 and does not dispatch, publish or change any workflow.
 
+### Browser accessibility and performance checks (local)
+
+Run these checks in addition to `validate.py`, after building the documentation
+from a clean product checkout. They are opt-in; neither the Pages workflow nor
+its existing required check is changed.
+
+```sh
+python3 -m pip install playwright==1.51.0
+python3 -m playwright install chromium
+python3 -m unittest discover -s scripts -p 'test_site_quality.py'
+python3 scripts/check_site_quality.py \
+  --product-commit "$(git -C product rev-parse HEAD)" \
+  --report /tmp/spot64-site-quality.json
+```
+
+The checker serves the actual built `site/` from a temporary loopback HTTP
+server and launches its own headless Chromium. It checks:
+
+- The landing page, documentation index, configuration page and user guide at
+  320 × 740, 768 × 1024 and 1440 × 900; the docs are checked in light and dark modes.
+- Tab order and visible outlines on the landing header, skip links, FAQ and
+  documentation navigation, including activation by keyboard. Named links,
+  navigation landmarks and the landing-page product illustrations are checked
+  using browser role and accessible-name queries.
+- At least 4.5:1 text contrast for representative computed text/background
+  colours, including the docs navigation, links, dark footer and download
+  buttons. This is not a pixel audit of arbitrary gradients, images or all states.
+- Horizontal page overflow and key content bounds at all three widths. The
+  configuration page exercises locally scrollable tables and checks that
+  ordinary prose words stay intact in table cells; the user guide covers
+  images and long links. With reduced motion enabled, the landing's entrance and
+  practice heading are checked for visibility and absence of sustained motion.
+
+The measurement runs three cold desktop loads per page by default (`--runs`
+can increase the count). Each uses a new browser context with the HTTP cache
+disabled, light mode, reduced motion, device scale 1, no network throttling,
+and all external requests blocked. The report contains each raw sample and
+its per-metric median: document and resource timing entry count, encoded
+content bytes, DOM-content-loaded time and load time. The byte/count ceilings
+in `scripts/fixtures/site_quality.json` include headroom over the observed
+baseline; exceeding any ceiling fails with the page and metric. A new asset or
+larger documentation page may justify a reviewed budget adjustment. Timing is
+reported, not a pass/fail threshold, because local machine load varies.
+
+Save reports separately for before/after comparisons. Use matching product and
+website inputs (apart from the change being measured), browser and host, and
+the same build/measurement commands. The report records the declared product
+commit, checker's website checkout commit and dirty flag, built-site path,
+built-tree/checker/budget digests and tool versions. The checker commit does
+not identify an external build passed via `--site`. The report gives local,
+uncompressed initial-load measurements, not
+production CDN performance, Core Web Vitals or user-experience percentiles.
+Browser caching, late/lazy loads, other browsers and real assistive technology
+are outside this focused regression check; it does not certify WCAG conformance.
+The negative browser fixture proves the checks catch a missing accessible
+name, invisible keyboard focus, low contrast, overflow, fragmented table
+words, excessive motion duration and exceeded byte/request budgets.
+
 ### Release links
 
 The public site directs downloads to **Stable**, not Preview or unpromoted release candidates:
