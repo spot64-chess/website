@@ -136,6 +136,61 @@ python3 -m unittest discover -s scripts -p 'test_release_links.py'
 
 The intended separate freshness check is a **manual run after each Stable promotion** and whenever the website's release links change. It makes anonymous, read-only GitHub API metadata requests (at most four, with an eight-second network timeout and no retries). It does not request installer bytes, sign, publish or promote anything. Exit 1 means a link or published-release requirement failed; exit 2 means metadata was unavailable and no definite defect was established. An unavailable result is not proof that an asset is missing. The daily Pages and PR release checks use only the offline fixture.
 
+### Advisory pull-request screenshots
+
+Build the site in two separate, clean website checkouts (`base` and `head`),
+pinned to the PR's reviewed base and head SHAs, with a single pinned product
+checkout (`product`). Use fresh checkouts so deleted generated pages cannot
+survive from older builds:
+
+```sh
+uv run --no-project --python 3.12 --with markdown==3.11.3 python base/scripts/build_docs.py --source product
+uv run --no-project --python 3.12 --with markdown==3.11.3 python head/scripts/build_docs.py --source product
+uv run --no-project --python 3.12 --with playwright==1.59.0 playwright install chromium
+uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 \
+  python head/scripts/visual_report.py \
+  --base base/site --head head/site \
+  --base-commit "$(git -C base rev-parse HEAD)" \
+  --head-commit "$(git -C head rev-parse HEAD)" \
+  --product-commit "$(git -C product rev-parse HEAD)" \
+  --out visual-report
+```
+
+Open `visual-report/index.html` or share the entire directory as an artifact,
+including `report.json` and all PNG files (click any thumbnail to open the
+full-size image). The report records the exact website and product commits
+from both builds' deployment receipts, including checkout cleanliness. By
+default, dirty, missing, or mismatched provenance is incomparable. For a
+local experiment, `--allow-dirty` explicitly labels dirty snapshots rather
+than presenting them as evidence of the committed tree.
+
+The report captures the landing page and every built documentation HTML page
+at 1440×900 (desktop Chrome) and 390×844 (emulated Android phone). Both sides
+use the same pinned Chromium, device scale 1, English (US), UTC, light
+colour scheme, reduced motion, disabled screenshot animations, and bundled
+resources served over loopback only. The report covers the initial viewport,
+not offscreen content or interactive states. External resource requests,
+failed renders and dimension mismatches are reported as incomparable. A
+page present in only one successful build is classified as added or missing.
+
+Decoded PNG pixel differences are advisory. The report gives exact and
+above-tolerance pixel counts, the enclosing above-tolerance changed region,
+and an overlay (magenta above tolerance, amber for smaller deltas). The
+initial tolerance of eight RGB channel levels reflects low-amplitude
+differences (up to seven) observed between identical Chromium builds on
+macOS; it is not a calibrated noise detector. An unchanged result means
+no pixel exceeded that tolerance, not necessarily pixel identity. Neither
+changed nor unchanged pixels establish navigation correctness; continue to
+run `scripts/validate.py` independently. No screenshot comparison status
+fails the command; a tool execution failure is not an unchanged result.
+
+Focused tests (synthetic images and build receipts):
+
+```sh
+uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 \
+  python -m unittest discover -s head/scripts -p 'test_visual_report.py'
+```
+
 ### Branding
 
 `site/share.jpg` is the link preview. It is the product repository's `assets/social-preview.png`, which `scripts/build-brand-assets.py` renders from `assets/banner.svg`, saved as JPEG: `sips -s format jpeg -s formatOptions 88 product/assets/social-preview.png --out site/share.jpg`. Regenerate it whenever the banner changes. Its address and `og:url` in `site/index.html` are absolute on the Pages address until spot64.app is live.
