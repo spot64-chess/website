@@ -1,0 +1,97 @@
+name: Website visual report
+
+on:
+  pull_request:
+
+# Advisory job, never grants publication or PR write permissions. The PR's
+# code runs on a fresh hosted runner without persisted checkout credentials.
+permissions:
+  contents: read
+
+jobs:
+  visual-report:
+    # Pinned: Playwright 1.59 has no Chromium build for ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Check out exact PR base
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Check out exact PR head (not synthetic merge)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+      - name: Check out shared product documentation
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: spot64-chess/spot64
+          ref: main
+          path: product
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          version: 0.13.13
+          enable-cache: false
+      - name: Install pinned Chromium
+        run: uv run --no-project --python 3.12 --with playwright==1.59.0 playwright install --with-deps chromium
+      - name: Build base
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: uv run --no-project --python 3.12 --with markdown==3.11.3 python base/scripts/build_docs.py --source product
+      - name: Build head
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: uv run --no-project --python 3.12 --with markdown==3.11.3 python head/scripts/build_docs.py --source product
+      - name: Test visual report fixtures
+        run: uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 python -m unittest discover -s head/scripts -p test_visual_report.py
+      - name: Compare both built sites
+        if: always()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # The base's copy of the tool decides the verdict, so an accidental
+        # change to the tool in a PR does not change how its pages are judged.
+        # This is not a security boundary: the PR's own workflow file and build
+        # step run in this workspace first. The result stays advisory.
+        run: |
+          uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 \
+            python base/scripts/visual_report.py --base base/site --head head/site \
+            --base-commit "$BASE_SHA" --head-commit "$HEAD_SHA" \
+            --product-commit "$(git -C product rev-parse HEAD)" --out visual-report
+      - name: Upload full-size screenshots and report
+        id: artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: website-visual-report
+          path: visual-report/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Link visual evidence from PR checks
+        if: always()
+        env:
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          {
+            echo '## Website visual report (advisory only)'
+            if [ -f visual-report/report.json ] && [ -n "$ARTIFACT_URL" ]; then
+              python3 -c 'import json; r=json.load(open("visual-report/report.json")); print(", ".join(f"{n} {s}" for s,n in r["counts"].items()) if r["rows"] else "Incomparable: no pages available for capture.")'
+              printf '[Download full report and screenshots](%s) — open index.html after extracting.\n' "$ARTIFACT_URL"
+            else
+              echo 'Visual comparison unavailable; inspect the job logs. No unchanged result established.'
+              if [ -n "$ARTIFACT_URL" ]; then
+                printf '[Download partial artifacts](%s)\n' "$ARTIFACT_URL"
+              fi
+            fi
+            if ! cmp -s base/scripts/visual_report.py head/scripts/visual_report.py; then
+              echo 'This PR changes scripts/visual_report.py; the comparison used the base version.'
+            fi
+            echo 'Pixels do not establish navigation correctness; existing site validation remains separate.'
+          } >> "$GITHUB_STEP_SUMMARY"

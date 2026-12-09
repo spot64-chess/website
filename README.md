@@ -138,6 +138,12 @@ The intended separate freshness check is a **manual run after each Stable promot
 
 ### Advisory pull-request screenshots
 
+The **Website visual report** workflow runs these steps on every pull request:
+it builds the exact base and head SHAs against one product checkout, compares
+them with the base's copy of `scripts/visual_report.py`, uploads the full report
+and screenshots as an artifact for 14 days, and links it from the job summary.
+The job is advisory and never replaces `Validate site`. To reproduce it locally:
+
 Build the site in two separate, clean website checkouts (`base` and `head`),
 pinned to the PR's reviewed base and head SHAs, with a single pinned product
 checkout (`product`). Use fresh checkouts so deleted generated pages cannot
@@ -148,7 +154,7 @@ uv run --no-project --python 3.12 --with markdown==3.11.3 python base/scripts/bu
 uv run --no-project --python 3.12 --with markdown==3.11.3 python head/scripts/build_docs.py --source product
 uv run --no-project --python 3.12 --with playwright==1.59.0 playwright install chromium
 uv run --no-project --python 3.12 --with playwright==1.59.0 --with pillow==12.2.0 \
-  python head/scripts/visual_report.py \
+  python base/scripts/visual_report.py \
   --base base/site --head head/site \
   --base-commit "$(git -C base rev-parse HEAD)" \
   --head-commit "$(git -C head rev-parse HEAD)" \
